@@ -210,7 +210,6 @@ export function App() {
       </main>
       <footer className="border-t">
         <div className="mx-auto flex max-w-[1480px] flex-col gap-1 px-4 py-6 text-xs text-muted-foreground md:px-8">
-          <p><a className="font-medium text-foreground underline underline-offset-4" href="./docs.html">Draft docs page: a minimal ML-DSA account contract</a></p>
           <p>Testnet demo. The ML-DSA verifier is unaudited. The phrase-to-key derivation is specific to this demo. No analytics; this page talks only to soroban-testnet.stellar.org and friendbot.stellar.org.</p>
         </div>
       </footer>
