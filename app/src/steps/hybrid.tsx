@@ -11,7 +11,7 @@ import { Card } from '@/components/ui/card';
 import { Item, ItemContent, ItemDescription, ItemFooter, ItemMedia, ItemTitle } from '@/components/ui/item';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
-  ActionButton, AddrLink, Callout, Captured, DataList, Done, Empty, ErrorBox, H3, Lede, Mono, P, Panel, Row, SchemeChip, TxLink, useAction,
+  ActionButton, AddrLink, Callout, Captured, DataList, Done, Empty, ErrorBox, ExtLink, H3, Lede, Mono, P, Panel, Row, SchemeChip, TxLink, useAction,
 } from '../components/common.tsx';
 import { CodeView } from '../components/CodeView.tsx';
 import { RuleView } from './deploy-fund.tsx';
@@ -72,7 +72,7 @@ export function HybridLeft() {
 
   return (
     <>
-      <Lede>The smart account's own approval is now post-quantum. Several things around it are not.</Lede>
+      <Lede>The smart account's own approval is now post-quantum, the first stage of Stellar's plan.</Lede>
       <Card size="sm" className="py-0">
         <Table>
           <TableHeader>
@@ -86,7 +86,7 @@ export function HybridLeft() {
           </TableBody>
         </Table>
       </Card>
-      <P>CAP-0087 adds signature verification only. It states that it does not make Stellar post-quantum secure. Validator signatures need a separate consensus upgrade, which has no date yet. SDF targets post-quantum signers for classic accounts in Q1 2027, keeping the same address and balance.</P>
+      <P>On its own, this does not make Stellar post-quantum secure. It is the first of three stages in Stellar's quantum preparedness plan. Stage one is post-quantum signature verification for contract accounts (CAP-0087), which this demo uses and which is live on mainnet with Protocol 30. Stage two brings post-quantum signers to every classic account, keeping the same address and balance. Stage three retires Ed25519 for new transactions, timed to the threat and decided with the community. For current dates, see <ExtLink href="https://stellar.org/blog/foundation-news/stellars-quantum-preparedness-update">Stellar's quantum preparedness update</ExtLink>.</P>
       <H3>Why require both signatures</H3>
       <P>With no policies attached, the rule is an AND: every signer in it must sign, so an attacker has to forge both signatures. A quantum computer can forge Ed25519 but not ML-DSA. A bug in ML-DSA code or a classical attack on lattices can forge ML-DSA but not Ed25519. Each failure alone leaves the account safe. If the rule accepted either signature (an OR), the weaker scheme would decide the account's security. On a smart account the signers can also be replaced later without changing the address, so the account can move to another scheme if one weakens.</P>
       <H3>Add the signer</H3>
