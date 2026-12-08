@@ -52,6 +52,9 @@ const transfer = (from: string, to: string, stroops: bigint) =>
 
 // --- 1. keys --------------------------------------------------------------
 
+// A throwaway key: the script never saves it, so the XLM left in the account
+// after the run (about 90) cannot be moved again. Store the secret key, or the
+// 32-byte seed, if you want to keep using the account.
 const mldsa = ml_dsa65.keygen(crypto.getRandomValues(new Uint8Array(32)));
 const feePayer = Keypair.random();
 await server.requestAirdrop(feePayer.publicKey(), 'https://friendbot.stellar.org');
@@ -92,15 +95,18 @@ async function transferFromAccount(tamper: boolean) {
 
   // Sign the entry's signature payload with ML-DSA-65. The signature (3,309 bytes)
   // becomes the entry's signature value, which __check_auth receives.
-  // `payload` is sha256(XDR(HashIdPreimage::SorobanAuthorization)), the same 32 bytes
-  // the host passes to __check_auth as signature_payload.
+  // `payload` is sha256 of the entry's HashIdPreimage, the same 32 bytes the host
+  // passes to __check_auth as signature_payload. `preimage` holds the invocation
+  // being authorized; a wallet should show it to the user before signing.
   const signed = await authorizeEntry(entry, async (_preimage, payload) => {
     const signature = ml_dsa65.sign(payload, mldsa.secretKey);
     if (tamper) signature[100] ^= 0x01;
     return { signatureScVal: xdr.ScVal.scvBytes(signature) };
   }, sim.latestLedger + 60, passphrase);
 
-  // Simulate again with the signed entry: __check_auth runs here.
+  // Simulate again with the signed entry. The first simulation does not run
+  // __check_auth and assumes a small signature, so its resource estimate is too
+  // low for this account; this one runs __check_auth and measures the real cost.
   const withAuth = await build(Operation.invokeHostFunction({
     func: (unsigned.operations[0] as Operation.InvokeHostFunction).func,
     auth: [signed],

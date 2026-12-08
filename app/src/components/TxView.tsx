@@ -5,7 +5,8 @@ import { num, shortAddr, when } from '../lib/format.ts';
 import type { JsonValue, TxRecord } from '../state.ts';
 import { AnatomyBar, FeeSplit } from './charts.tsx';
 import { JsonTree } from './JsonTree.tsx';
-import { Captured, Panel, Row, TxLink } from './ui.tsx';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Captured, DataList, Mono, Panel, Row, TxLink } from './common.tsx';
 
 /** The contract call in an envelope, decoded: contract, function, arguments. */
 export function decodeCall(envelopeXdr: string): { contract: string; fn: string; args: JsonValue[] } | null {
@@ -22,15 +23,15 @@ export function decodeCall(envelopeXdr: string): { contract: string; fn: string;
 
 export function TxSummary({ tx }: { tx: TxRecord }) {
   return (
-    <dl className="rows">
+    <DataList>
       <Row label="Transaction"><TxLink hash={tx.hash} /></Row>
-      <Row label="Ledger"><span className="mono">{num(tx.ledger)}</span> <span className="dim">closed {when(tx.closedAt)}</span></Row>
-      <Row label="Envelope size"><span className="mono">{num(tx.envelopeBytes)} bytes</span></Row>
-      <Row label="Fee charged"><span className="mono">{num(Number(tx.feeCharged))} stroops</span></Row>
+      <Row label="Ledger"><Mono>{num(tx.ledger)}</Mono> <span className="text-muted-foreground">closed {when(tx.closedAt)}</span></Row>
+      <Row label="Envelope size"><Mono>{num(tx.envelopeBytes)} bytes</Mono></Row>
+      <Row label="Fee charged"><Mono>{num(Number(tx.feeCharged))} stroops</Mono></Row>
       <Row label="CPU instructions">
-        {tx.cpu ? <><span className="mono">{num(tx.cpu.instructions)}</span> <span className="dim">{tx.cpu.source}</span></> : <span className="dim">Not returned by the RPC</span>}
+        {tx.cpu ? <><Mono>{num(tx.cpu.instructions)}</Mono> <span className="text-muted-foreground">{tx.cpu.source}</span></> : <span className="text-muted-foreground">Not returned by the RPC</span>}
       </Row>
-    </dl>
+    </DataList>
   );
 }
 
@@ -44,7 +45,7 @@ export function TxView({ tx, title = 'Landed transaction', anatomyScale }: { tx:
       <Panel title={title} sub={<Captured at={tx.capturedAt} />}>
         <TxSummary tx={tx} />
       </Panel>
-      <Panel title="Transaction anatomy, to scale" sub="Decoded from the envelope XDR of this transaction. Each byte belongs to one part.">
+      <Panel title="Envelope bytes" sub="Decoded from the envelope XDR of this transaction. Each byte belongs to one part.">
         <AnatomyBar anatomy={anatomy} scaleMax={anatomyScale} />
       </Panel>
       {tx.fee && (
@@ -53,12 +54,12 @@ export function TxView({ tx, title = 'Landed transaction', anatomyScale }: { tx:
           {tx.rent.length > 0 && <RentList tx={tx} />}
         </Panel>
       )}
-      <Panel title="Raw data">
+      <Panel title="Decoded envelope">
         {call && (
-          <dl className="rows">
-            <Row label="Contract called"><span className="mono break">{call.contract}</span></Row>
-            <Row label="Function"><span className="mono">{call.fn}</span></Row>
-          </dl>
+          <DataList>
+            <Row label="Contract called"><Mono className="break-all">{call.contract}</Mono></Row>
+            <Row label="Function"><Mono>{call.fn}</Mono></Row>
+          </DataList>
         )}
         {call && <JsonTree value={call.args} label="Arguments (ScVal as JSON)" open={1} />}
         <JsonTree value={envJson} label="TransactionEnvelope (XDR as JSON)" open={1} />
@@ -68,28 +69,34 @@ export function TxView({ tx, title = 'Landed transaction', anatomyScale }: { tx:
 }
 
 /** Ledger entries whose lifetime this transaction paid to extend, from the meta's TTL changes. */
-export function RentList({ tx, title = 'What the rent paid for' }: { tx: TxRecord; title?: string }) {
+export function RentList({ tx, title = 'Rent by ledger entry' }: { tx: TxRecord; title?: string }) {
   return (
-    <div className="rentlist">
-      <p className="fig-title">{title}</p>
-      <table className="legend-table">
-        <thead><tr><th>Ledger entry</th><th className="num">Live until</th><th className="num">Extended by</th></tr></thead>
-        <tbody>
+    <div className="flex flex-col gap-2">
+      <p className="text-sm font-medium">{title}</p>
+      <Table>
+        <TableHeader>
+          <TableRow><TableHead>Ledger entry</TableHead><TableHead className="text-right">Live until</TableHead><TableHead className="text-right">Extended by</TableHead></TableRow>
+        </TableHeader>
+        <TableBody>
           {tx.rent.map((r, i) => {
             // r.key reads "<contract address> <storage key>"; the address is shortened, the full text is in the tooltip.
             const [owner, ...storageKey] = r.key.split(' ');
             return (
-            <tr key={i}>
-              <td title={r.key}><span className="mono small rent-owner">{shortAddr(owner)}</span> <span className="mono small rent-key">{storageKey.join(' ')}</span> <span className="dim">{r.durability}</span></td>
-              <td className="num mono">{num(r.liveUntilAfter)}</td>
-              <td className="num mono">
-                {r.liveUntilBefore === null ? 'new entry' : `${num(r.liveUntilAfter - r.liveUntilBefore)} ledgers`}
-              </td>
-            </tr>
+              <TableRow key={i}>
+                <TableCell title={r.key} className="whitespace-normal">
+                  <Mono className="text-xs whitespace-nowrap">{shortAddr(owner)}</Mono>{' '}
+                  <Mono className="text-xs break-all">{storageKey.join(' ')}</Mono>{' '}
+                  <span className="text-xs text-muted-foreground">{r.durability}</span>
+                </TableCell>
+                <TableCell className="text-right align-top font-mono tabular-nums">{num(r.liveUntilAfter)}</TableCell>
+                <TableCell className="text-right align-top font-mono tabular-nums">
+                  {r.liveUntilBefore === null ? 'new entry' : `${num(r.liveUntilAfter - r.liveUntilBefore)} ledgers`}
+                </TableCell>
+              </TableRow>
             );
           })}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   );
 }

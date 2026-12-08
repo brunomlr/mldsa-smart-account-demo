@@ -6,6 +6,8 @@
 //! signature payload by that key.
 //!
 //! - Public key: 1,952 bytes, FIPS 204 encoding, kept in instance storage.
+//!   Every authorization extends the instance's TTL (and the code's), so an
+//!   account in use stays live.
 //! - Signature: 3,309 bytes, pure ML-DSA-65 (FIPS 204) over the 32-byte
 //!   signature payload, with an empty context string.
 //!
@@ -27,6 +29,14 @@ pub enum Error {
     /// No public key in storage. Unreachable after the constructor ran.
     NotInitialized = 1,
 }
+
+/// About one day of ledgers at 5 seconds per ledger.
+const DAY_IN_LEDGERS: u32 = 17_280;
+/// The TTL an authorization extends the instance and code to.
+const TTL_EXTEND_TO: u32 = 7 * DAY_IN_LEDGERS;
+/// Extend only when less than this many ledgers remain, so most calls pay no
+/// extension rent (the same values as the soroban-examples token contract).
+const TTL_THRESHOLD: u32 = TTL_EXTEND_TO - DAY_IN_LEDGERS;
 
 #[contracttype]
 #[derive(Clone)]
@@ -58,10 +68,12 @@ impl CustomAccountInterface for MlDsaAccount {
     /// Called by the host for every `require_auth` on this contract's address.
     ///
     /// `signature_payload` is the SHA-256 of the authorization entry's
-    /// preimage (network id, nonce, expiration ledger, invocation tree), so a
-    /// signature over it is bound to this network, this call tree and this
-    /// nonce. This account allows any call the owner signs, so it does not
-    /// inspect `auth_contexts`.
+    /// preimage: network id, nonce, expiration ledger and invocation tree,
+    /// plus this account's address for `SOROBAN_CREDENTIALS_ADDRESS_V2`
+    /// entries (CAP-71). The host rejects a reused nonce and an expired entry.
+    ///
+    /// This account allows any call the owner signs, including contract
+    /// deployments, so it does not inspect `auth_contexts`.
     fn __check_auth(
         env: Env,
         signature_payload: Hash<32>,
@@ -81,6 +93,8 @@ impl CustomAccountInterface for MlDsaAccount {
             &signature,
             &Bytes::new(&env),
         );
+
+        env.storage().instance().extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
         Ok(())
     }
 }

@@ -5,7 +5,14 @@ import { type RunRecord, update, useDemo } from '../state.ts';
 import { num, when } from '../lib/format.ts';
 import { Pipeline } from '../components/Pipeline.tsx';
 import { TxView } from '../components/TxView.tsx';
-import { ActionButton, AddrLink, Captured, Empty, ErrorBox, Icon, Panel, Row, SchemeChip, useAction } from '../components/ui.tsx';
+import type { ReactNode } from 'react';
+import { cn } from '@/lib/utils';
+import { Card } from '@/components/ui/card';
+import { Item, ItemContent, ItemDescription, ItemFooter, ItemMedia, ItemTitle } from '@/components/ui/item';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import {
+  ActionButton, AddrLink, Callout, Captured, DataList, Done, Empty, ErrorBox, H3, Lede, Mono, P, Panel, Row, SchemeChip, TxLink, useAction,
+} from '../components/common.tsx';
 import { CodeView } from '../components/CodeView.tsx';
 import { RuleView } from './deploy-fund.tsx';
 import { recordAddSigner, recordRejection, recordTransfer } from './run.ts';
@@ -13,6 +20,21 @@ import { recordAddSigner, recordRejection, recordTransfer } from './run.ts';
 const TEN_XLM = 10n * 10_000_000n;
 
 // ---- 8. Not yet post-quantum, and the hybrid upgrade -----------------------------
+
+function Task({ n, done, title, description, children }: { n: number; done: boolean; title: string; description: ReactNode; children: ReactNode }) {
+  return (
+    <Item render={<li />} variant="outline" className="items-start bg-card">
+      <ItemMedia>
+        <span aria-hidden="true" className={cn('flex size-6 items-center justify-center rounded-full border font-mono text-xs', done && 'border-foreground bg-foreground text-background')}>{n}</span>
+      </ItemMedia>
+      <ItemContent>
+        <ItemTitle>{title}</ItemTitle>
+        <ItemDescription className="line-clamp-none">{description}</ItemDescription>
+      </ItemContent>
+      <ItemFooter className="pl-8.5">{children}</ItemFooter>
+    </Item>
+  );
+}
 
 export function HybridLeft() {
   const s = useDemo();
@@ -50,46 +72,47 @@ export function HybridLeft() {
 
   return (
     <>
-      <p className="lede">The smart account's own approval is now post-quantum. Several things around it are not.</p>
-      <table className="plain-table">
-        <thead><tr><th>Part</th><th>Signed with</th></tr></thead>
-        <tbody>
-          <tr><td>Transaction envelope and fee payer</td><td><SchemeChip scheme="ed" /></td></tr>
-          <tr><td>Validator votes and node-to-node overlay</td><td><SchemeChip scheme="ed" /></td></tr>
-          <tr><td>Classic asset issuers (mint, clawback, freeze)</td><td><SchemeChip scheme="ed" /></td></tr>
-          <tr><td>The smart account's authorization</td><td><SchemeChip scheme="pq" /></td></tr>
-        </tbody>
-      </table>
-      <p>CAP-0087 adds signature verification only. It states that it does not make Stellar post-quantum secure. Validator signatures need a separate consensus upgrade, which has no date yet. SDF targets post-quantum signers for classic accounts in Q1 2027, keeping the same address and balance.</p>
-      <h3>Why hybrid is the recommended setup</h3>
-      <p>ML-DSA alone falls if a bug in ML-DSA code or a classical attack on lattices appears. Ed25519 alone falls to a quantum computer. A rule that requires both survives either. On a smart account the signers can also be replaced later without changing the address, so the account can move to another scheme if one weakens.</p>
-      <h3>Upgrade this account, live</h3>
-      <p>The account calls <code>require_auth</code> on itself inside <code>add_signer</code>, so adding a signer needs the current signer's approval. It goes through the same pipeline as a transfer, with the account's own address as the contract called.</p>
-      {!account ? <p className="callout">Deploy the account in step 4 first.</p> : (
-        <ol className="tasks">
-          <li className={h.rule && h.rule.signers.length > 1 ? 'task-done' : ''}>
-            <p><strong>Add the Ed25519 signer.</strong> <code>add_signer(0, External(Ed25519 verifier, your m/44'/148'/1' key))</code>, signed by ML-DSA.</p>
+      <Lede>The smart account's own approval is now post-quantum. Several things around it are not.</Lede>
+      <Card size="sm" className="py-0">
+        <Table>
+          <TableHeader>
+            <TableRow><TableHead>Part</TableHead><TableHead>Signed with</TableHead></TableRow>
+          </TableHeader>
+          <TableBody className="[&_td:first-child]:whitespace-normal">
+            <TableRow><TableCell>Transaction envelope and fee payer</TableCell><TableCell><SchemeChip scheme="ed" /></TableCell></TableRow>
+            <TableRow><TableCell>Validator votes and node-to-node overlay</TableCell><TableCell><SchemeChip scheme="ed" /></TableCell></TableRow>
+            <TableRow><TableCell>Classic asset issuers (mint, clawback, freeze)</TableCell><TableCell><SchemeChip scheme="ed" /></TableCell></TableRow>
+            <TableRow><TableCell>The smart account's authorization</TableCell><TableCell><SchemeChip scheme="pq" /></TableCell></TableRow>
+          </TableBody>
+        </Table>
+      </Card>
+      <P>CAP-0087 adds signature verification only. It states that it does not make Stellar post-quantum secure. Validator signatures need a separate consensus upgrade, which has no date yet. SDF targets post-quantum signers for classic accounts in Q1 2027, keeping the same address and balance.</P>
+      <H3>Why require both signatures</H3>
+      <P>ML-DSA alone falls if a bug in ML-DSA code or a classical attack on lattices appears. Ed25519 alone falls to a quantum computer. A rule that requires both survives either. On a smart account the signers can also be replaced later without changing the address, so the account can move to another scheme if one weakens.</P>
+      <H3>Add the signer</H3>
+      <P>The account calls <code>require_auth</code> on itself inside <code>add_signer</code>, so adding a signer needs the current signer's approval. It goes through the same pipeline as a transfer, with the account's own address as the contract called.</P>
+      {!account ? <Callout>Deploy the account in step 4 first.</Callout> : (
+        <ol className="flex flex-col gap-2">
+          <Task n={1} done={!!h.rule && h.rule.signers.length > 1} title="Add the Ed25519 signer" description={<><code>add_signer(0, External(Ed25519 verifier, your m/44'/148'/1' key))</code>, signed by ML-DSA.</>}>
             {h.rule && h.rule.signers.length > 1
-              ? <p className="done-line"><span className="done-tag"><Icon name="check" />Rule now has {h.rule.signers.length} signers</span> (read {when(h.rule.capturedAt)}).</p>
+              ? <Done label={<>Rule now has {h.rule.signers.length} signers</>}>(read {when(h.rule.capturedAt)}).</Done>
               : <ActionButton label="Add Ed25519 signer" onClick={doAdd} state={add.state} onRetry={add.retry} />}
-          </li>
-          <li className={h.rejected?.error ? 'task-done' : ''}>
-            <p><strong>Try a transfer signed by ML-DSA alone.</strong> With no policies, every signer in the rule must sign.</p>
+          </Task>
+          <Task n={2} done={!!h.rejected?.error} title="Try ML-DSA alone" description="With no policies, every signer in the rule must sign.">
             {h.rejected?.error
-              ? <p className="done-line"><span className="done-tag"><Icon name="check" />Rejected</span> {contractErrorName(h.rejected.error.events ?? []) ?? ''}.</p>
+              ? <Done label="Rejected">{contractErrorName(h.rejected.error.events ?? []) ?? ''}.</Done>
               : <ActionButton kind="secondary" label="Simulate with ML-DSA only" onClick={doReject} state={reject.state} onRetry={reject.retry} disabled={!h.addSigner?.tx} />}
-          </li>
-          <li className={h.transfer?.tx ? 'task-done' : ''}>
-            <p><strong>Send with both signatures.</strong> AuthPayload now carries two entries, sorted by Signer.</p>
+          </Task>
+          <Task n={3} done={!!h.transfer?.tx} title="Send with both signatures" description="AuthPayload now carries two entries, sorted by Signer.">
             {h.transfer?.tx
-              ? <p className="done-line"><span className="done-tag"><Icon name="check" />Landed</span> in ledger {num(h.transfer.tx.ledger)}.</p>
+              ? <Done label="Landed">in ledger {num(h.transfer.tx.ledger)}.</Done>
               : <ActionButton label="Sign with both and send" onClick={doSend} state={send.state} onRetry={send.retry} disabled={!h.rejected?.error} />}
-          </li>
+          </Task>
         </ol>
       )}
       {(live ?? h.transfer ?? h.rejected ?? h.addSigner) && (
         <>
-          <h3>Signing pipeline, last run</h3>
+          <H3>Signing pipeline</H3>
           <Pipeline run={live ?? h.transfer ?? h.rejected ?? h.addSigner} showError={false} />
         </>
       )}
@@ -104,34 +127,34 @@ export function HybridRight() {
   if (!s.mldsa) return <Empty>Deploy the account in step 4 first.</Empty>;
   return (
     <>
-      <Panel title="Same account, same address">
-        <dl className="rows">
+      <Panel title="Smart account">
+        <DataList>
           <Row label="C-address"><AddrLink address={s.mldsa.contractId} /></Row>
           <Row label="Signers">
             {(h.rule ?? s.mldsa.rule)?.signers.length ?? '?'}{' '}
-            <span className="dim">{h.rule ? `after add_signer, read ${when(h.rule.capturedAt)}` : 'before the upgrade'}</span>
+            <span className="text-muted-foreground">{h.rule ? `after add_signer, read ${when(h.rule.capturedAt)}` : 'before the upgrade'}</span>
           </Row>
-        </dl>
+        </DataList>
       </Panel>
       {!h.addSigner && <Empty>The add_signer transaction, the rule with two signers, the rejected ML-DSA-only attempt and the hybrid transfer appear here as you run them.</Empty>}
       {h.addSigner?.tx && (
         <Panel title="add_signer transaction" sub={<Captured at={h.addSigner.tx.capturedAt} />}>
-          <dl className="rows">
-            <Row label="Transaction"><a className="ext mono break" href={`https://stellar.expert/explorer/testnet/tx/${h.addSigner.tx.hash}`} target="_blank" rel="noreferrer noopener">{h.addSigner.tx.hash}<Icon name="ext" /></a></Row>
+          <DataList>
+            <Row label="Transaction"><TxLink hash={h.addSigner.tx.hash} /></Row>
             <Row label="Authorized by"><SchemeChip scheme="pq">ML-DSA-65 alone, the rule's only signer then</SchemeChip></Row>
-            <Row label="Fee charged"><span className="mono">{num(Number(h.addSigner.tx.feeCharged))} stroops</span></Row>
-          </dl>
+            <Row label="Fee charged"><Mono>{num(Number(h.addSigner.tx.feeCharged))} stroops</Mono></Row>
+          </DataList>
         </Panel>
       )}
-      {s.mldsa.rule && h.rule && <RuleView rule={s.mldsa.rule} title="Rule before (read in step 4)" />}
+      {s.mldsa.rule && h.rule && <RuleView rule={s.mldsa.rule} title="Rule before (step 4)" />}
       {h.rule && <RuleView rule={h.rule} title="Rule after add_signer" />}
       {h.rejected?.error && (
-        <Panel title="ML-DSA alone: rejected" sub={<Captured at={h.rejected.startedAt} what="Simulated on testnet" />}>
-          <p>{contractErrorName(h.rejected.error.events ?? []) ? <>The account failed with <code>{contractErrorName(h.rejected.error.events ?? [])}</code>: the rule's signers were not all present.</> : 'The account rejected the authorization.'}</p>
+        <Panel title="Transfer signed by ML-DSA only" sub={<Captured at={h.rejected.startedAt} what="Simulated on testnet" />}>
+          <P>{contractErrorName(h.rejected.error.events ?? []) ? <>The account failed with <code>{contractErrorName(h.rejected.error.events ?? [])}</code>: the rule's signers were not all present.</> : 'The account rejected the authorization.'}</P>
           <ErrorBox error={h.rejected.error} eventsOpen />
         </Panel>
       )}
-      {h.transfer?.tx && <TxView tx={h.transfer.tx} title="Hybrid transfer, both signatures" />}
+      {h.transfer?.tx && <TxView tx={h.transfer.tx} title="Transfer signed by both" />}
     </>
   );
 }

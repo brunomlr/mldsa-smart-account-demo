@@ -4,7 +4,11 @@ import { DEPLOYMENT, accountWasmHash, keysFor, mldsaSignerFor, ruleRecord, serve
 import { type AccountRecord, type RuleRecord, update, useDemo } from '../state.ts';
 import { hex, when, xlm } from '../lib/format.ts';
 import { JsonTree } from '../components/JsonTree.tsx';
-import { ActionButton, AddrLink, Captured, Empty, Icon, Panel, Row, SchemeChip, useAction } from '../components/ui.tsx';
+import { CheckCircle2Icon, TriangleAlertIcon } from 'lucide-react';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import {
+  ActionButton, AddrLink, Captured, CodeBlock, DataList, Done, Empty, H3, Lede, Mono, P, Panel, Row, SchemeChip, useAction,
+} from '../components/common.tsx';
 import { TxSummary } from '../components/TxView.tsx';
 import { CodeView } from '../components/CodeView.tsx';
 
@@ -33,19 +37,19 @@ export function DeployLeft() {
     }, 'Deploying');
   return (
     <>
-      <p className="lede">A smart account is a contract instance. The network calls its <code>__check_auth</code> whenever a transaction asks the account to authorize something.</p>
-      <p>The OpenZeppelin account keeps context rules. Each rule lists signers and optional policies. With no policies, every signer in the rule must sign. A signer of type <code>External</code> is a pair: a verifier contract address and key data.</p>
-      <p>The account caps key data at 256 bytes, and an ML-DSA-65 public key is 1,952 bytes. So the account stores the 32-byte SHA-256 fingerprint of the key. Every signature carries the full key, and the verifier checks it against the fingerprint before it calls <code>verify_sig_ml_dsa_65</code>.</p>
-      <p>Deploying runs one <code>createCustomContract</code> host function. It instantiates the uploaded account program and runs its constructor with one rule, named <code>default</code>, holding one signer:</p>
-      <pre className="code small">{`External(\n  ${DEPLOYMENT.mldsaVerifier},   // ML-DSA verifier\n  ${s.phrase ? hex(mldsaFingerprint(keysFor(s.phrase).mldsa.publicKey)) : '<sha256 of your public key>'}\n)`}</pre>
+      <Lede>A smart account is a contract instance. The network calls its <code>__check_auth</code> whenever a transaction asks the account to authorize something.</Lede>
+      <P>The OpenZeppelin account keeps context rules. Each rule lists signers and optional policies. With no policies, every signer in the rule must sign. A signer of type <code>External</code> is a pair: a verifier contract address and key data.</P>
+      <P>The account caps key data at 256 bytes, and an ML-DSA-65 public key is 1,952 bytes. So the account stores the 32-byte SHA-256 fingerprint of the key. Every signature carries the full key, and the verifier checks it against the fingerprint before it calls <code>verify_sig_ml_dsa_65</code>.</P>
+      <P>Deploying runs one <code>createCustomContract</code> host function. It instantiates the uploaded account program and runs its constructor with one rule, named <code>default</code>, holding one signer:</P>
+      <CodeBlock>{`External(\n  ${DEPLOYMENT.mldsaVerifier},   // ML-DSA verifier\n  ${s.phrase ? hex(mldsaFingerprint(keysFor(s.phrase).mldsa.publicKey)) : '<sha256 of your public key>'}\n)`}</CodeBlock>
       {s.mldsa?.rule ? (
-        <p className="done-line"><span className="done-tag"><Icon name="check" />Deployed</span> and read back {when(s.mldsa.rule.capturedAt)}.</p>
+        <Done label="Deployed">and read back {when(s.mldsa.rule.capturedAt)}.</Done>
       ) : (
         <ActionButton label={s.mldsa ? 'Read the rule back' : 'Deploy account'} onClick={deploy} state={a.state} onRetry={a.retry} />
       )}
-      <h3>The verifier contract, in full</h3>
-      <p>This is the source of the ML-DSA verifier the account calls, loaded from <code>contracts/mldsa-verifier/src/lib.rs</code> when this page was built. It has no storage, no admin and no upgrade path. It is demo code and has not been audited.</p>
-      <pre className="code source"><code>{verifierSource}</code></pre>
+      <H3>Verifier source</H3>
+      <P>This is the source of the ML-DSA verifier the account calls, loaded from <code>contracts/mldsa-verifier/src/lib.rs</code> when this page was built. It has no storage, no admin and no upgrade path. It is demo code and has not been audited.</P>
+      <CodeBlock className="max-h-[32rem] overflow-y-auto">{verifierSource}</CodeBlock>
       <CodeView step={4} />
     </>
   );
@@ -57,32 +61,44 @@ export function RuleView({ rule, title = 'Signer entry, read back from the ledge
   const edKey = s.phrase ? hex(keysFor(s.phrase).ed25519Signer.rawPublicKey()) : null;
   return (
     <Panel title={title} sub={<Captured at={rule.capturedAt} what={`get_context_rule(${rule.id}) read`} />}>
-      <dl className="rows">
-        <Row label="Rule">{rule.id} <span className="mono">"{rule.name}"</span>, context {rule.contextType}, policies {rule.policies.length ? rule.policies.join(', ') : 'none'}</Row>
-      </dl>
-      <table className="legend-table">
-        <thead><tr><th>Signer</th><th>Key data</th></tr></thead>
-        <tbody>
+      <DataList>
+        <Row label="Rule">{rule.id} <Mono>"{rule.name}"</Mono>, context {rule.contextType}, policies {rule.policies.length ? rule.policies.join(', ') : 'none'}</Row>
+      </DataList>
+      <Table>
+        <TableHeader>
+          <TableRow><TableHead>Signer</TableHead><TableHead>Key data</TableHead></TableRow>
+        </TableHeader>
+        <TableBody className="[&_td]:align-top [&_td]:whitespace-normal">
           {rule.signers.map((sg, i) => {
             const isMl = sg.verifier === DEPLOYMENT.mldsaVerifier;
+            const matches = sg.keyDataHex === fp;
             return (
-              <tr key={i}>
-                <td>
-                  <span className="mono">{sg.kind}</span> · {verifierName(sg.verifier)}
-                  <div className="mono break small dim">{sg.verifier}</div>
-                  {isMl ? <SchemeChip scheme="pq" /> : <SchemeChip scheme="ed" />}
-                </td>
-                <td>
-                  <span className="mono break small">{sg.keyDataHex}</span>
-                  <div className="small dim">{(sg.keyDataHex?.length ?? 0) / 2} bytes</div>
-                  {isMl && fp && <div className="small"><span className={`st ${sg.keyDataHex === fp ? 'acc' : 'warnc'}`}><Icon name={sg.keyDataHex === fp ? 'check' : 'x'} /></span>{sg.keyDataHex === fp ? 'Equals sha256 of your ML-DSA public key' : 'Does not match your key'}</div>}
-                  {!isMl && edKey && sg.keyDataHex === edKey && <div className="small">Your Ed25519 signer public key</div>}
-                </td>
-              </tr>
+              <TableRow key={i}>
+                <TableCell className="w-1/2">
+                  <div className="flex flex-col items-start gap-1.5">
+                    <span><Mono>{sg.kind}</Mono> · {verifierName(sg.verifier)}</span>
+                    <Mono className="text-xs break-all text-muted-foreground">{sg.verifier}</Mono>
+                    {isMl ? <SchemeChip scheme="pq" /> : <SchemeChip scheme="ed" />}
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <div className="flex flex-col gap-1">
+                    <Mono className="text-xs break-all">{sg.keyDataHex}</Mono>
+                    <span className="text-xs text-muted-foreground">{(sg.keyDataHex?.length ?? 0) / 2} bytes</span>
+                    {isMl && fp && (
+                      <span className="flex items-center gap-1.5 text-xs">
+                        {matches ? <CheckCircle2Icon className="size-3.5 text-primary" /> : <TriangleAlertIcon className="size-3.5 text-destructive" />}
+                        {matches ? 'Equals sha256 of your ML-DSA public key' : 'Does not match your key'}
+                      </span>
+                    )}
+                    {!isMl && edKey && sg.keyDataHex === edKey && <span className="text-xs">Your Ed25519 signer public key</span>}
+                  </div>
+                </TableCell>
+              </TableRow>
             );
           })}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
       <JsonTree value={rule.raw} label="ContextRule (ScVal as JSON)" open={0} />
     </Panel>
   );
@@ -94,10 +110,10 @@ export function DeployRight() {
   return (
     <>
       <Panel title="Smart account" aside={<SchemeChip scheme="pq">Signer · ML-DSA-65</SchemeChip>}>
-        <dl className="rows">
+        <DataList>
           <Row label="C-address"><AddrLink address={s.mldsa.contractId} /></Row>
-          <Row label="Program (wasm hash)"><span className="mono break">{DEPLOYMENT.accountWasm}</span></Row>
-        </dl>
+          <Row label="Program (wasm hash)"><Mono className="break-all">{DEPLOYMENT.accountWasm}</Mono></Row>
+        </DataList>
       </Panel>
       <Panel title="Deploy transaction" sub={<Captured at={s.mldsa.deploy.capturedAt} />}>
         <TxSummary tx={s.mldsa.deploy} />
@@ -126,10 +142,10 @@ export function FundAccountLeft() {
     }, 'Funding');
   return (
     <>
-      <p className="lede">The smart account holds its own XLM.</p>
-      <p>Native XLM is available to contracts through the Stellar Asset Contract (SAC). The SAC keeps a <code>Balance(C…)</code> contract data entry for each contract address. The fee payer sends {xlm(FUND_AMOUNT)} with the SAC's <code>transfer</code>. Its envelope signature authorizes this, because the money leaves the fee payer's own G-account.</p>
+      <Lede>The smart account holds its own XLM.</Lede>
+      <P>Native XLM is available to contracts through the Stellar Asset Contract (SAC). The SAC keeps a <code>Balance(C…)</code> contract data entry for each contract address. The fee payer sends {xlm(FUND_AMOUNT)} with the SAC's <code>transfer</code>. Its envelope signature authorizes this, because the money leaves the fee payer's own G-account.</P>
       {s.mldsa?.funding ? (
-        <p className="done-line"><span className="done-tag"><Icon name="check" />Funded</span> {when(s.mldsa.funding.capturedAt)}.</p>
+        <Done label="Funded">{when(s.mldsa.funding.capturedAt)}.</Done>
       ) : (
         <ActionButton label={`Send ${xlm(FUND_AMOUNT)} to the account`} onClick={fund} state={a.state} onRetry={a.retry} />
       )}
@@ -150,10 +166,10 @@ export function FundAccountRight() {
   return (
     <>
       <Panel title="Smart account balance">
-        <dl className="rows">
+        <DataList>
           <Row label="C-address"><AddrLink address={s.mldsa.contractId} /></Row>
-          <Row label="Balance">{s.mldsa.balance ? <span className="mono">{xlm(s.mldsa.balance.stroops)}</span> : <span className="dim">Not read yet</span>}</Row>
-        </dl>
+          <Row label="Balance">{s.mldsa.balance ? <Mono>{xlm(s.mldsa.balance.stroops)}</Mono> : <span className="text-muted-foreground">Not read yet</span>}</Row>
+        </DataList>
         {s.mldsa.balance && <Captured at={s.mldsa.balance.capturedAt} what="Read with balance() on the native asset contract" />}
         <ActionButton kind="secondary" label="Read balance again" onClick={refresh} state={a.state} onRetry={a.retry} />
       </Panel>

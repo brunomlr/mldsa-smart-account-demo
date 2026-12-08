@@ -20,7 +20,7 @@ The secret is stored in the browser so the app can sign without prompts. This is
 | # | Decision | Outcome | Decided by |
 |---|---|---|---|
 | D1 | Audience | Mostly developers | User |
-| D2 | Signer setup in the main flow | ML-DSA only for the main flow. Hybrid as an optional last step (section 4, step 9). The page states that hybrid is the recommended setup. | Default accepted |
+| D2 | Signer setup in the main flow | ML-DSA only for the main flow. Hybrid as an optional last step (section 4, step 8). The page states that hybrid is the recommended setup. | Default accepted |
 | D3 | ML-DSA verifier contract | Written in this repo, using the same wire format as Starseal, Perch and Nido | User |
 | D4 | What "today" means on the right panel | The same OpenZeppelin account with an Ed25519 signer | User |
 | D5 | How the phrase becomes the key | Labeled derivation from the phrase. The same phrase also yields the Ed25519 fee-payer key. The page states this is specific to the demo. | Default accepted |

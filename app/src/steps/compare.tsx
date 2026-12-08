@@ -7,7 +7,7 @@ import { num, when, xlm } from '../lib/format.ts';
 import { AnatomyBar, CompareBars, FeeSplit } from '../components/charts.tsx';
 import { Pipeline } from '../components/Pipeline.tsx';
 import { RentList, TxSummary } from '../components/TxView.tsx';
-import { ActionButton, Icon, AddrLink, Captured, Empty, Panel, Row, SchemeChip, useAction } from '../components/ui.tsx';
+import { ActionButton, AddrLink, Callout, Captured, DataList, Done, Empty, H3, Lede, Mono, Note, P, Panel, Reveal, Row, SchemeChip, useAction } from '../components/common.tsx';
 import { CodeView } from '../components/CodeView.tsx';
 import { FUND_AMOUNT } from './deploy-fund.tsx';
 import { recordTransfer } from './run.ts';
@@ -58,23 +58,22 @@ export function CompareLeft() {
   const shown = live ?? s.baseline?.transfer ?? null;
   return (
     <>
-      <p className="lede">The same account program, with an Ed25519 signer in place of ML-DSA. Then the same transfer.</p>
-      <p>The account code, the rule and the pipeline are identical. Only the signer differs: <code>External(Ed25519 verifier, 32-byte public key)</code>, the OpenZeppelin example verifier. Its <code>sig_data</code> is the bare 64-byte signature, and the key fits in the account's storage, so nothing extra travels with the transaction.</p>
-      {!ref && <p className="callout">Send a transfer in step 6 first. The comparison uses that transaction.</p>}
+      <Lede>The same account program, with an Ed25519 signer in place of ML-DSA. Then the same transfer.</Lede>
+      <P>The account code, the rule and the pipeline are identical. Only the signer differs: <code>External(Ed25519 verifier, 32-byte public key)</code>, the OpenZeppelin example verifier. Its <code>sig_data</code> is the bare 64-byte signature, and the key fits in the account's storage, so nothing extra travels with the transaction.</P>
+      {!ref && <Callout>Send a transfer in step 6 first. The comparison uses that transaction.</Callout>}
       {s.baseline?.transfer?.tx ? (
-        <p className="done-line"><span className="done-tag"><Icon name="check" />Done</span> {when(s.baseline.transfer.tx.capturedAt)}.</p>
+        <Done label="Done">{when(s.baseline.transfer.tx.capturedAt)}.</Done>
       ) : (
         <ActionButton label="Deploy the Ed25519 account and repeat the transfer" onClick={go} state={a.state} onRetry={a.retry} disabled={!ref} />
       )}
-      <h3>Rent</h3>
-      <p>Rent pays for the lifetime (TTL) of ledger entries. It shows up in the first transfer from every new account, for both signer types.</p>
-      <p>On each authorization the OpenZeppelin account reads its <code>SignerData</code> and <code>ContextRuleData</code> entries and extends them to 30 days when less than 29 days remain. A new account starts with the network's minimum lifetime, so its first transfer pays for that extension. A transfer within the next day pays rent only for its new nonce entry. The entry list under each fee split shows exactly what the rent paid for.</p>
-      <p>So the comparison bars leave rent out, and the fee split shows it separately. To see rent drop on the ML-DSA account, send a second transfer in step 6.</p>
+      <H3>Rent</H3>
+      <P>Rent pays for the lifetime (TTL) of ledger entries. It shows up in the first transfer from every new account, for both signer types.</P>
+      <P>On each authorization the OpenZeppelin account reads its <code>SignerData</code> and <code>ContextRuleData</code> entries and extends them to 30 days when less than 29 days remain. A new account starts with the network's minimum lifetime, so its first transfer pays for that extension. A transfer within the next day pays rent only for its new nonce entry. The entry list under each fee split shows exactly what the rent paid for.</P>
+      <P>So the comparison bars leave rent out, and the fee split shows it separately. To see rent drop on the ML-DSA account, send a second transfer in step 6.</P>
       {shown && (
-        <details className="sub-pipeline" open={!!live}>
-          <summary>Signing pipeline of the Ed25519 transfer</summary>
+        <Reveal defaultOpen={!!live} label="Signing pipeline of the Ed25519 transfer">
           <Pipeline run={shown} showError={false} />
-        </details>
+        </Reveal>
       )}
       <CodeView step={7} />
     </>
@@ -93,14 +92,14 @@ export function CompareRight() {
   return (
     <>
       <Panel title="Ed25519 account" aside={<SchemeChip scheme="ed">Signer · Ed25519</SchemeChip>}>
-        <dl className="rows">
+        <DataList>
           <Row label="C-address"><AddrLink address={s.baseline.contractId} /></Row>
-          <Row label="Deploy transaction"><span className="mono">{s.baseline.deploy.hash.slice(0, 16)}…</span></Row>
-        </dl>
+          <Row label="Deploy transaction"><Mono>{s.baseline.deploy.hash.slice(0, 16)}…</Mono></Row>
+        </DataList>
       </Panel>
       {ml && ed && anat ? (
         <>
-          <Panel title="ML-DSA-65 compared with Ed25519" sub="Two real transfers: your first ML-DSA transfer and the Ed25519 transfer. Fee without rent; rent is in the fee split below.">
+          <Panel title="Size, CPU and fee" sub="Two real transfers: your first ML-DSA transfer and the Ed25519 transfer. Fee without rent; rent is in the fee split below.">
             <CompareBars
               aLabel="ML-DSA-65"
               bLabel="Ed25519"
@@ -110,21 +109,21 @@ export function CompareRight() {
                 { title: 'Fee without rent', unit: 'stroops', a: feeWithoutRent(ml), b: feeWithoutRent(ed) },
               ]}
             />
-            <dl className="rows">
-              <Row label="ML-DSA transfer"><span className="mono">{ml.hash.slice(0, 16)}…</span> <span className="dim">ledger {num(ml.ledger)}</span></Row>
-              <Row label="Ed25519 transfer"><span className="mono">{ed.hash.slice(0, 16)}…</span> <span className="dim">ledger {num(ed.ledger)}</span></Row>
-            </dl>
+            <DataList>
+              <Row label="ML-DSA transfer"><Mono>{ml.hash.slice(0, 16)}…</Mono> <span className="text-muted-foreground">ledger {num(ml.ledger)}</span></Row>
+              <Row label="Ed25519 transfer"><Mono>{ed.hash.slice(0, 16)}…</Mono> <span className="text-muted-foreground">ledger {num(ed.ledger)}</span></Row>
+            </DataList>
           </Panel>
           <Panel title="Fee split" sub="Rent is drawn hollow. It depends on which ledger entries were extended. The signature scheme does not change it.">
             {ml.fee && ed.fee && <FeeSplit rows={[{ label: 'ML-DSA-65, first transfer', fee: ml.fee }, { label: 'Ed25519, first transfer', fee: ed.fee }, ...(later?.fee ? [{ label: 'ML-DSA-65, later transfer', fee: later.fee }] : [])]} series={['s1', 's2', 's1']} />}
-            <RentList tx={ml} title="What the rent paid for: ML-DSA-65, first transfer" />
-            <RentList tx={ed} title="What the rent paid for: Ed25519, first transfer" />
-            {later ? <RentList tx={later} title="What the rent paid for: ML-DSA-65, later transfer" /> : <p className="note">Send another transfer in step 6 to see the rent of a later transfer next to these.</p>}
+            <RentList tx={ml} title="Rent by ledger entry: ML-DSA-65, first transfer" />
+            <RentList tx={ed} title="Rent by ledger entry: Ed25519, first transfer" />
+            {later ? <RentList tx={later} title="Rent by ledger entry: ML-DSA-65, later transfer" /> : <Note>Send another transfer in step 6 to see the rent of a later transfer next to these.</Note>}
           </Panel>
-          <Panel title="Both envelopes, on one scale" sub="Decoded from each transaction's envelope XDR.">
-            <p className="fig-title">ML-DSA-65 transfer</p>
+          <Panel title="Envelope sizes" sub="Decoded from each transaction's envelope XDR.">
+            <p className="text-sm font-medium">ML-DSA-65 transfer</p>
             <AnatomyBar anatomy={anat[0]} scaleMax={Math.max(anat[0].total, anat[1].total)} />
-            <p className="fig-title">Ed25519 transfer</p>
+            <p className="text-sm font-medium">Ed25519 transfer</p>
             <AnatomyBar anatomy={anat[1]} scaleMax={Math.max(anat[0].total, anat[1].total)} />
           </Panel>
           <Panel title="Ed25519 transfer" sub={<Captured at={ed.capturedAt} />}>

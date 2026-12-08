@@ -11,10 +11,10 @@ export function scriptSection(source: string, prefix: string): string {
   return lines.slice(start + 1, end).join('\n').trim();
 }
 
-/** A Rust `#[test] fn name` with its leading comments, through its closing brace at column 0. */
+/** A top-level Rust `fn name` or `struct name` with its attributes and comments, through its closing brace at column 0. */
 export function rustTest(source: string, name: string): string {
   const lines = source.split('\n');
-  const fnLine = lines.findIndex((l) => l.startsWith(`fn ${name}(`));
+  const fnLine = lines.findIndex((l) => l.startsWith(`fn ${name}(`) || l.startsWith(`fn ${name}<`) || l.startsWith(`struct ${name} `));
   if (fnLine < 0) throw new Error(`test ${name} not found`);
   let start = fnLine;
   while (start > 0 && (lines[start - 1].startsWith('#[') || lines[start - 1].startsWith('//'))) start--;

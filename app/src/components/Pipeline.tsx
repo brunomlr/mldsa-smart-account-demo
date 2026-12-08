@@ -2,7 +2,12 @@ import type { StageName } from '@mldsa-demo/core';
 import { STAGE_ORDER } from '../chain.ts';
 import type { RunRecord, StageRecord } from '../state.ts';
 import { JsonTree } from './JsonTree.tsx';
-import { ErrorBox, Fields, Icon } from './ui.tsx';
+import { CheckIcon, XIcon } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge';
+import { Item, ItemContent, ItemDescription, ItemFooter, ItemMedia, ItemTitle, ItemActions } from '@/components/ui/item';
+import { Spinner } from '@/components/ui/spinner';
+import { ErrorBox, Fields } from './common.tsx';
 
 const DESCRIPTIONS: Record<StageName, string> = {
   simulate: 'Build the transaction and simulate it. The host returns the SorobanAuthorizationEntry the account must sign.',
@@ -28,22 +33,49 @@ const STAGE_TITLE: Record<StageName, string> = {
 
 function StageItem({ n, rec, name }: { n: number; rec?: StageRecord; name: StageName }) {
   const status = rec?.status ?? 'pending';
+  const hasBody = !!rec && (rec.fields.length > 0 || rec.json !== undefined);
   return (
-    <li className={`stage stage-${status}`} aria-current={status === 'running' ? 'step' : undefined}>
-      <div className="stage-head">
-        <span className="stage-n mono" aria-hidden="true">{n}</span>
-        <span className="stage-title">{rec?.title ?? STAGE_TITLE[name]}</span>
-        <span className="stage-status">
-          {status === 'pending' && 'not run'}
-          {status === 'running' && 'running'}
-          {status === 'done' && <><Icon name="check" />{rec?.ms !== undefined ? `${rec.ms.toLocaleString('en-US')} ms` : 'done'}</>}
-          {status === 'error' && <><Icon name="x" />failed here</>}
+    <Item
+      render={<li />}
+      variant={status === 'pending' ? 'default' : 'outline'}
+      aria-current={status === 'running' ? 'step' : undefined}
+      className={cn(
+        'items-start bg-card transition-colors',
+        status === 'pending' && 'border border-dashed bg-transparent opacity-70',
+        status === 'running' && 'border-primary ring-3 ring-primary/10',
+        status === 'error' && 'border-destructive/50 bg-destructive/5',
+      )}
+    >
+      <ItemMedia>
+        <span
+          aria-hidden="true"
+          className={cn(
+            'flex size-6 items-center justify-center rounded-full border font-mono text-xs tabular-nums text-muted-foreground',
+            status === 'running' && 'border-primary bg-primary text-primary-foreground',
+            status === 'done' && 'border-foreground bg-foreground text-background',
+            status === 'error' && 'border-destructive bg-destructive text-white',
+          )}
+        >
+          {n}
         </span>
-      </div>
-      <p className="stage-desc">{DESCRIPTIONS[name]}</p>
-      {rec && rec.fields.length > 0 && <Fields fields={rec.fields} />}
-      {rec?.json !== undefined && <JsonTree value={rec.json} label={rec.jsonLabel ?? 'XDR as JSON'} open={0} />}
-    </li>
+      </ItemMedia>
+      <ItemContent className="min-w-0">
+        <ItemTitle>{rec?.title ?? STAGE_TITLE[name]}</ItemTitle>
+        <ItemDescription className="line-clamp-none">{DESCRIPTIONS[name]}</ItemDescription>
+      </ItemContent>
+      <ItemActions>
+        {status === 'pending' && <Badge variant="outline" className="text-muted-foreground">not run</Badge>}
+        {status === 'running' && <Badge variant="secondary"><Spinner />running</Badge>}
+        {status === 'done' && <Badge variant="secondary" className="font-mono tabular-nums"><CheckIcon />{rec?.ms !== undefined ? `${rec.ms.toLocaleString('en-US')} ms` : 'done'}</Badge>}
+        {status === 'error' && <Badge variant="destructive"><XIcon />failed here</Badge>}
+      </ItemActions>
+      {hasBody && (
+        <ItemFooter className="flex-col items-stretch gap-3 pl-8.5">
+          {rec.fields.length > 0 && <Fields fields={rec.fields} />}
+          {rec.json !== undefined && <JsonTree value={rec.json} label={rec.jsonLabel ?? 'XDR as JSON'} open={0} />}
+        </ItemFooter>
+      )}
+    </Item>
   );
 }
 
@@ -58,8 +90,8 @@ export function Pipeline({ run, stopAfter, showError = true }: { run: RunRecord 
     else if (!seen.has(name)) items.push({ name });
   }
   return (
-    <div className="pipeline">
-      <ol className="stages">
+    <div className="flex flex-col gap-3">
+      <ol className="flex flex-col gap-2">
         {items.map((it, i) => <StageItem key={i} n={i + 1} name={it.name} rec={it.rec} />)}
       </ol>
       {showError && run?.error && <ErrorBox error={run.error} />}

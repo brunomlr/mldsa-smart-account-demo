@@ -1,20 +1,21 @@
 [package]
 name = "mldsa-simple-account"
 description = "Minimal Soroban account contract controlled by one ML-DSA-65 key (testnet example)"
-version = "0.1.0"
+version = "0.0.0"
 edition = "2021"
-license = "MIT"
+rust-version = "1.92.0"
 publish = false
 
 [lib]
-crate-type = ["lib", "cdylib"]
+crate-type = ["cdylib"]
 doctest = false
 
 [dependencies]
-soroban-sdk = "=30.0.0"
+soroban-sdk = { version = "30.0.0" }
 
 [dev-dependencies]
-soroban-sdk = { version = "=30.0.0", features = ["testutils"] }
+soroban-sdk = { version = "30.0.0", features = ["testutils"] }
+ml-dsa = { version = "0.1.2" }
 
 [profile.release]
 opt-level = "z"
@@ -25,3 +26,7 @@ debug-assertions = false
 panic = "abort"
 codegen-units = 1
 lto = true
+
+[profile.release-with-logs]
+inherits = "release"
+debug-assertions = true

@@ -1,4 +1,8 @@
-import { useId, useState } from 'react';
+import { CodeIcon } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { Separator } from '@/components/ui/separator';
+import { CodeBlock, Note } from './common.tsx';
 import { STEP_CODE } from '../lib/codeRefs.ts';
 import { extractDeclaration } from '../lib/source.ts';
 
@@ -13,29 +17,28 @@ function sourceOf(file: string): string {
 }
 
 export function CodeView({ step }: { step: number }) {
-  const [open, setOpen] = useState(false);
-  const id = useId();
   const refs = STEP_CODE[step];
   if (!refs) return null;
   return (
-    <div className="codeview">
-      <button type="button" className="btn secondary small" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
-        {open ? 'Hide the code' : 'Show the code'}
-      </button>
-      {open && (
-        <div id={id} className="codeview-body">
-          <p className="note">Cut at build time from <code>packages/core/src</code>, the library this page calls. In order of use.</p>
-          {refs.map(({ file, name }) => {
-            const ex = extractDeclaration(sourceOf(file), name);
-            return (
-              <figure key={`${file}:${name}`} className="excerpt">
-                <figcaption className="mono">packages/core/src/{file}:{ex.line} <span className="dim">{name}</span></figcaption>
-                <pre className="code"><code>{ex.code}</code></pre>
-              </figure>
-            );
-          })}
-        </div>
-      )}
-    </div>
+    <Collapsible className="flex flex-col gap-4">
+      <Separator />
+      <CollapsibleTrigger render={<Button variant="outline" size="sm" className="self-start" />} className="group/code">
+        <CodeIcon data-icon="inline-start" />
+        <span className="group-data-[panel-open]/code:hidden">Show the code</span>
+        <span className="hidden group-data-[panel-open]/code:inline">Hide the code</span>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="flex flex-col gap-4">
+        <Note>Cut at build time from <code>packages/core/src</code>, the library this page calls. In order of use.</Note>
+        {refs.map(({ file, name }) => {
+          const ex = extractDeclaration(sourceOf(file), name);
+          return (
+            <figure key={`${file}:${name}`} className="flex min-w-0 flex-col gap-1.5">
+              <figcaption className="font-mono text-xs text-muted-foreground">packages/core/src/{file}:{ex.line} <span className="text-foreground">{name}</span></figcaption>
+              <CodeBlock>{ex.code}</CodeBlock>
+            </figure>
+          );
+        })}
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
