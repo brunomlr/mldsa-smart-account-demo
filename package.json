@@ -19,7 +19,7 @@
     "vectors": "node scripts/gen-test-vectors.ts",
     "hybrid": "node scripts/hybrid.ts",
     "simple-account": "node scripts/simple-account.ts",
-    "test:simple-account": "cargo test --manifest-path contracts/mldsa-simple-account/Cargo.toml",
+    "test:simple-account": "cargo test --manifest-path contracts/mldsa_account/Cargo.toml",
     "test:app": "npm test -w app",
     "dev:app": "npm run dev -w app",
     "build:app": "npm run build -w app",

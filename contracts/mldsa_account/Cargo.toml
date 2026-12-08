@@ -1,5 +1,5 @@
 [package]
-name = "mldsa-simple-account"
+name = "soroban-mldsa-account-contract"
 description = "Minimal Soroban account contract controlled by one ML-DSA-65 key (testnet example)"
 version = "0.0.0"
 edition = "2021"

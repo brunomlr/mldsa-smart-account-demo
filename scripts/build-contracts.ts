@@ -114,7 +114,7 @@ ensureOpenZeppelin();
 
 run(cli, ['contract', 'build', '--locked'], join(ROOT, 'contracts/mldsa-verifier'));
 // The minimal account for the docs page (deployed by npm run simple-account, not by npm run deploy).
-run(cli, ['contract', 'build', '--locked'], join(ROOT, 'contracts/mldsa-simple-account'));
+run(cli, ['contract', 'build', '--locked'], join(ROOT, 'contracts/mldsa_account'));
 for (const pkg of ['multisig-account-example', 'multisig-ed25519-verifier-example']) {
   run(cli, ['contract', 'build', '--locked', '--package', pkg], OZ_DIR);
 }

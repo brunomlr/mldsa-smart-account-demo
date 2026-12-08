@@ -7,7 +7,8 @@ ML-DSA-65 signer, through a small verifier contract that uses the Protocol 30 ho
 | Path | Contents |
 |---|---|
 | `contracts/mldsa-verifier/` | ML-DSA-65 verifier contract (soroban-sdk 30.0.0) and its unit tests |
-| `contracts/mldsa-simple-account/` | Minimal account contract with one ML-DSA-65 key (the docs-page example) and its unit tests |
+| `contracts/mldsa_account/` | Minimal account contract with one ML-DSA-65 key (the docs-page example) and its unit tests |
+| `docs/mldsa-account.mdx` | Draft stellar-docs example page for `mldsa_account`, rendered by the app at `/docs`. `npm run test:app` fails if its code blocks drift from the contract |
 | `vendor/stellar-contracts/` | OpenZeppelin checkout at v0.9.0-rc.1, unmodified (gitignored, created by the build) |
 | `packages/core/` | TypeScript library for Node and browsers: keys, signing, deployment, transfers, ledger reads |
 | `scripts/` | Contract build, testnet deploy, end-to-end spike, test-vector generator |

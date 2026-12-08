@@ -1,0 +1,358 @@
+---
+title: ML-DSA Account
+og:title: "Minimal contract account secured by a single ML-DSA-65 public key."
+og:description: "Walk through a Soroban account whose __check_auth verifies a post-quantum ML-DSA-65 signature with the Protocol 30 host function."
+description: A minimal contract account secured by a single ML-DSA-65 public key.
+---
+
+{/* Draft for stellar/stellar-docs: docs/build/smart-contracts/example-contracts/mldsa-account.mdx.
+    Paths assume the contract is added to stellar/soroban-examples as `mldsa_account`.
+    The code blocks are copied from contracts/mldsa_account in this repository; app/test/docs.test.ts
+    fails if they drift. */}
+
+This example implements a [contract account](../../../learn/glossary#contract-account) secured by one ML-DSA-65 public key. ML-DSA is the module-lattice signature scheme standardized in [FIPS 204]. The contract follows the [Simple Account example]: it stores a public key at deployment, and its `__check_auth` verifies a signature of the signature payload by that key. Verification uses `ml_dsa_65_verify`, the host function added in Protocol 30 by [CAP-0087].
+
+<Danger>
+
+Implementing a contract account requires a very good understanding of authentication and authorization and requires rigorous testing and review. The example here is _not_ a full-fledged account contract - use it as an API reference only.
+
+</Danger>
+
+[![Open in Codespaces](https://github.com/codespaces/badge.svg)][open-in-github-codespaces]
+
+[![Open in Codeanywhere](https://codeanywhere.com/img/open-in-codeanywhere-btn.svg)][open-in-code-anywhere]
+
+[FIPS 204]: https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.204.pdf
+[Simple Account example]: ./simple-account
+[CAP-0087]: https://github.com/stellar/stellar-protocol/blob/master/core/cap-0087.md
+[open-in-github-codespaces]: https://github.com/codespaces/new?repo=stellar/soroban-examples&editor=web
+[open-in-code-anywhere]: https://app.codeanywhere.com/#https://github.com/stellar/soroban-examples
+
+## Run the Example
+
+1. Finish the [Setup] checklist to install the Stellar CLI and the Rust target. This example needs `stellar-cli` 30 or later, because it uses `soroban-sdk` 30.
+2. Clone the `soroban-examples` repository at the `main` branch:
+
+```sh
+git clone -b main https://github.com/stellar/soroban-examples
+```
+
+3. If you prefer not to install anything locally, launch the repo in [GitHub Codespaces][open-in-github-codespaces] or [Codeanywhere][open-in-code-anywhere].
+
+Run the tests from the `mldsa_account` directory:
+
+```sh
+cd mldsa_account
+cargo test
+```
+
+Expected output:
+
+```
+running 9 tests
+test test::constructor_stores_the_public_key ... ok
+test test::flipped_bit_is_rejected ... ok
+test test::signature_by_another_key_is_rejected ... ok
+test test::signature_from_the_javascript_client_is_accepted ... ok
+test test::signature_over_another_payload_is_rejected ... ok
+test test::signature_with_a_context_string_is_rejected ... ok
+test test::token_transfer_is_authorized_by_an_ml_dsa_signature ... ok
+test test::valid_signature_is_accepted ... ok
+test test::wrong_signature_type_is_rejected ... ok
+```
+
+[setup]: ../getting-started/setup
+
+## How it Works
+
+Open `mldsa_account/src/lib.rs`. The contract keeps one piece of state: the owner's ML-DSA-65 public key.
+
+### Initialize the owner
+
+```rust title="mldsa_account/src/lib.rs"
+#[contracttype]
+#[derive(Clone)]
+pub enum DataKey {
+    Owner,
+}
+
+#[contract]
+pub struct MlDsaAccount;
+
+#[contractimpl]
+impl MlDsaAccount {
+    /// Runs once, at deployment. Stores the owner's ML-DSA-65 public key.
+    pub fn __constructor(env: Env, public_key: BytesN<1952>) {
+        env.storage().instance().set(&DataKey::Owner, &public_key);
+    }
+```
+
+`__constructor` runs once, at deployment, and stores the 1,952-byte public key in instance storage. The key is stored in full because `ml_dsa_65_verify` needs the full key.
+
+### Implement `__check_auth`
+
+```rust title="mldsa_account/src/lib.rs"
+#[contractimpl]
+impl CustomAccountInterface for MlDsaAccount {
+    type Signature = BytesN<3309>;
+    type Error = Error;
+```
+
+The account declares its own signature type. An ML-DSA-65 signature is 3,309 bytes. The entry point that `soroban-sdk` generates converts the authorization entry's signature value into `BytesN<3309>`, so a value of any other type or length fails before verification runs.
+
+```rust title="mldsa_account/src/lib.rs"
+    fn __check_auth(
+        env: Env,
+        signature_payload: Hash<32>,
+        signature: BytesN<3309>,
+        _auth_contexts: Vec<Context>,
+    ) -> Result<(), Error> {
+        let public_key: BytesN<1952> = env
+            .storage()
+            .instance()
+            .get(&DataKey::Owner)
+            .ok_or(Error::NotInitialized)?;
+
+        // Traps if the signature does not verify.
+        env.crypto().ml_dsa_65_verify(
+            &public_key,
+            &signature_payload.into(),
+            &signature,
+            &Bytes::new(&env),
+        );
+
+        env.storage().instance().extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
+        Ok(())
+    }
+}
+```
+
+`__check_auth` runs whenever another contract calls `require_auth` on this contract address. It loads the stored key and verifies the signature over `signature_payload`. If the signature does not verify, the host traps with `Error(Crypto, InvalidInput)`, and the upstream `require_auth` call fails.
+
+The last argument of `ml_dsa_65_verify` is the [FIPS 204] context string, a domain-separation value of 0 to 255 bytes that the signer binds into the signature. This account verifies with an empty context, which is the default in ML-DSA libraries. A signature made with any other context is rejected. If you choose a context, use the same bytes in the contract and in the client.
+
+This account authorizes any call its key signs, including contract deployments. To restrict what the key can authorize, inspect `auth_contexts`, as the [Complex Account example] does.
+
+### The signature payload
+
+`signature_payload` is the SHA-256 of the authorization entry's `HashIdPreimage`. It covers the network ID, a nonce, the expiration ledger and the invocation tree being authorized. Entries with `SOROBAN_CREDENTIALS_ADDRESS_V2` credentials ([CAP-71-02]), which current SDKs produce, use the `SorobanAuthorizationWithAddress` preimage, which also includes the account address. The host records each nonce until the entry expires, so a signed entry can be used once.
+
+### Keep the account alive
+
+```rust title="mldsa_account/src/lib.rs"
+/// About one day of ledgers at 5 seconds per ledger.
+const DAY_IN_LEDGERS: u32 = 17_280;
+/// The TTL an authorization extends the instance and code to.
+const TTL_EXTEND_TO: u32 = 7 * DAY_IN_LEDGERS;
+/// Extend only when less than this many ledgers remain, so most calls pay no
+/// extension rent (the same values as the soroban-examples token contract).
+const TTL_THRESHOLD: u32 = TTL_EXTEND_TO - DAY_IN_LEDGERS;
+```
+
+The public key lives in instance storage, which has a TTL. After a valid signature, `__check_auth` extends the contract instance and its code to 7 days whenever less than 6 days remain, the same values as the [token example]. An account in use stays live, and most calls pay no extension rent. An account left unused longer is archived and must be restored before it can authorize again. Anyone can also extend its TTL with an `ExtendFootprintTTL` operation.
+
+### Key and signature sizes
+
+Protocol 30 provides a host function for each ML-DSA parameter set. To use another set, change the two byte lengths and the host function.
+
+| Scheme            | Host function      | Public key | Signature |
+| ----------------- | ------------------ | ---------: | --------: |
+| ML-DSA-44         | `ml_dsa_44_verify` |    1,312 B |   2,420 B |
+| ML-DSA-65         | `ml_dsa_65_verify` |    1,952 B |   3,309 B |
+| ML-DSA-87         | `ml_dsa_87_verify` |    2,592 B |   4,627 B |
+| Ed25519 (Simple Account) | `ed25519_verify` | 32 B | 64 B |
+
+The signature travels in the transaction's authorization entry, so it counts toward the transaction size and fee. A transfer from this account is about 4.2 KB.
+
+[Complex Account example]: ./complex-account
+[CAP-71-02]: https://github.com/stellar/stellar-protocol/blob/master/core/cap-0071-02.md
+[token example]: ./tokens
+
+## Tests
+
+Open `mldsa_account/src/test.rs`. The tests generate keys and sign with the [`ml-dsa`] crate.
+
+```rust title="mldsa_account/src/test.rs"
+/// An ML-DSA-65 key derived from a fixed seed, so the tests are reproducible.
+struct Key {
+    signing: ml_dsa::ExpandedSigningKey<MlDsa65>,
+    public: [u8; 1952],
+}
+
+fn key(seed: u8) -> Key {
+    let sk = SigningKey::<MlDsa65>::from_seed(&Seed::from([seed; 32]));
+    let public: [u8; 1952] = sk.verifying_key().encode().into();
+    Key { signing: sk.expanded_key().clone(), public }
+}
+```
+
+`__check_auth` is not exposed as a regular entry point, so most tests call `env.try_invoke_contract_check_auth`, which emulates the host's call during `require_auth`.
+
+```rust title="mldsa_account/src/test.rs"
+#[test]
+fn valid_signature_is_accepted() {
+    let e = Env::default();
+    let k = key(1);
+    let account = deploy(&e, &k);
+    let payload = BytesN::<32>::random(&e);
+    let signature = sign(&e, &k, &payload.to_array());
+    check_auth(&e, &account, &payload, signature.into_val(&e)).unwrap();
+}
+```
+
+Each failure case asserts the exact error. A signature made with a context string fails verification:
+
+```rust title="mldsa_account/src/test.rs"
+#[test]
+fn signature_with_a_context_string_is_rejected() {
+    // The account verifies with an empty context, so a signer that sets one fails.
+    let e = Env::default();
+    let k = key(1);
+    let account = deploy(&e, &k);
+    let payload = BytesN::<32>::random(&e);
+    let signature = sign_with_context(&e, &k, &payload.to_array(), b"some-context");
+    assert_eq!(check_auth(&e, &account, &payload, signature.into_val(&e)), Err(Ok(crypto_invalid_input())));
+}
+```
+
+The other cases cover a signature over another payload, a signature by another key, one flipped bit, and a 64-byte value in place of the signature.
+
+One test goes through `require_auth` itself. It transfers a Stellar Asset Contract token from the account with a signed authorization entry, then submits the same entry again, which the host rejects because the nonce is already used:
+
+```rust title="mldsa_account/src/test.rs"
+    let token = TokenClient::new(&e, &sac.address());
+    let args = vec![&e, account.into_val(&e), recipient.into_val(&e), 300_i128.into_val(&e)];
+    let entry = signed_entry(&e, &k, &account, &sac.address(), "transfer", args, 1, 1_000);
+    e.set_auths(&[entry.clone()]);
+    token.transfer(&account, &recipient, &300);
+    assert_eq!(token.balance(&account), 700);
+    assert_eq!(token.balance(&recipient), 300);
+
+    // The same entry again: the host rejects the reused nonce.
+    e.set_auths(&[entry]);
+    assert!(token.try_transfer(&account, &recipient, &300).is_err());
+```
+
+`signed_entry` builds the entry the way a client does: it hashes the `HashIdPreimage` for the invocation, signs the hash and puts the signature in the entry's credentials.
+
+[`ml-dsa`]: https://crates.io/crates/ml-dsa
+
+## Build the Contract
+
+To produce the Wasm executable, run:
+
+```sh
+stellar contract build
+# add --package soroban-mldsa-account-contract when building inside the soroban-examples workspace
+```
+
+The compiled file appears at `target/wasm32v1-none/release/soroban_mldsa_account_contract.wasm`.
+
+## Run the Contract
+
+If you have [`stellar-cli`] installed, you can deploy the account and read its key back.
+
+### Generate a key
+
+The Stellar CLI does not generate ML-DSA keys. Use any [FIPS 204] library. For example, with Node.js and [`@noble/post-quantum`]:
+
+```sh
+npm install @noble/post-quantum
+node -e "import('@noble/post-quantum/ml-dsa.js').then(({ ml_dsa65 }) => {
+  const { publicKey } = ml_dsa65.keygen();
+  console.log(Buffer.from(publicKey).toString('hex'));
+})"
+```
+
+This prints the 1,952-byte public key as hex. A real client must keep the secret key, which this one-liner discards.
+
+### Deploy
+
+The constructor takes the public key as its `public_key` argument:
+
+<Tabs>
+<Tab title="macOS/Linux">
+
+```sh
+stellar contract deploy \
+    --wasm target/wasm32v1-none/release/soroban_mldsa_account_contract.wasm \
+    --alias mldsa_account \
+    --source-account alice \
+    --network testnet \
+    -- \
+    --public_key <PUBLIC_KEY_HEX>
+```
+
+</Tab>
+<Tab title="Windows (PowerShell)">
+
+```powershell
+stellar contract deploy `
+    --wasm target/wasm32v1-none/release/soroban_mldsa_account_contract.wasm `
+    --alias mldsa_account `
+    --source-account alice `
+    --network testnet `
+    -- `
+    --public_key <PUBLIC_KEY_HEX>
+```
+
+</Tab>
+</Tabs>
+
+### Invoke
+
+<Tabs>
+<Tab title="macOS/Linux">
+
+```sh
+stellar contract invoke \
+    --id mldsa_account \
+    --source-account alice \
+    --network testnet \
+    -- \
+    public_key
+```
+
+</Tab>
+<Tab title="Windows (PowerShell)">
+
+```powershell
+stellar contract invoke `
+    --id mldsa_account `
+    --source-account alice `
+    --network testnet `
+    -- `
+    public_key
+```
+
+</Tab>
+</Tabs>
+
+### Authorize a call from a client
+
+The account can hold any [SEP-41] token, including Stellar assets through their Stellar Asset Contract. To move funds out of it, the client signs the account's authorization entry with the ML-DSA key. A separate `G` account is the transaction source and pays the fee. With the [JavaScript SDK], `authorizeEntry` passes the signature payload to a callback, and the callback returns the signature:
+
+```ts
+  const signed = await authorizeEntry(entry, async (_preimage, payload) => {
+    const signature = ml_dsa65.sign(payload, mldsa.secretKey);
+    if (tamper) signature[100] ^= 0x01;
+    return { signatureScVal: xdr.ScVal.scvBytes(signature) };
+  }, sim.latestLedger + 60, passphrase);
+```
+
+`entry` is the authorization entry returned by simulating the call. After signing, simulate the transaction again with the signed entry before you submit it. The first simulation does not run `__check_auth` and assumes a small signature, so its resource estimate is too low for this account. The second simulation runs `__check_auth` and measures the actual cost.
+
+[`stellar-cli`]: ../getting-started/setup#install-the-stellar-cli
+[`@noble/post-quantum`]: https://github.com/paulmillr/noble-post-quantum
+[SEP-41]: https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0041.md
+[JavaScript SDK]: https://github.com/stellar/js-stellar-sdk
+
+## Further Reading
+
+- [Simple Account example] – the same contract with an ed25519 key.
+- [Complex Account example] – adds multisig support and spend limits.
+- [BLS signature contract](./bls-signature) – another custom signature scheme inside `__check_auth`.
+- [CAP-0087] – the ML-DSA host functions for all three parameter sets.
+- [SEP-45] – web authentication for contract accounts, which signs authorization entries the same way.
+
+[SEP-45]: https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0045.md

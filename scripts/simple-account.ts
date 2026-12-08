@@ -1,4 +1,4 @@
-// End-to-end run of contracts/mldsa-simple-account on testnet, written with the
+// End-to-end run of contracts/mldsa_account on testnet, written with the
 // Stellar JavaScript SDK and @noble/post-quantum only, so the docs page can quote it.
 //
 //   1. generate an ML-DSA-65 key and a Friendbot-funded fee payer
@@ -19,7 +19,7 @@ import {
 } from '@stellar/stellar-sdk';
 import { ROOT } from './paths.ts';
 
-const WASM_PATH = join(ROOT, 'contracts/mldsa-simple-account/target/wasm32v1-none/release/mldsa_simple_account.wasm');
+const WASM_PATH = join(ROOT, 'contracts/mldsa_account/target/wasm32v1-none/release/soroban_mldsa_account_contract.wasm');
 const OUT = join(ROOT, 'deployments/simple-account-testnet.json');
 
 const server = new rpc.Server('https://soroban-testnet.stellar.org');
