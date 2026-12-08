@@ -88,7 +88,7 @@ export function HybridLeft() {
       </Card>
       <P>CAP-0087 adds signature verification only. It states that it does not make Stellar post-quantum secure. Validator signatures need a separate consensus upgrade, which has no date yet. SDF targets post-quantum signers for classic accounts in Q1 2027, keeping the same address and balance.</P>
       <H3>Why require both signatures</H3>
-      <P>ML-DSA alone falls if a bug in ML-DSA code or a classical attack on lattices appears. Ed25519 alone falls to a quantum computer. A rule that requires both survives either. On a smart account the signers can also be replaced later without changing the address, so the account can move to another scheme if one weakens.</P>
+      <P>With no policies attached, the rule is an AND: every signer in it must sign, so an attacker has to forge both signatures. A quantum computer can forge Ed25519 but not ML-DSA. A bug in ML-DSA code or a classical attack on lattices can forge ML-DSA but not Ed25519. Each failure alone leaves the account safe. If the rule accepted either signature (an OR), the weaker scheme would decide the account's security. On a smart account the signers can also be replaced later without changing the address, so the account can move to another scheme if one weakens.</P>
       <H3>Add the signer</H3>
       <P>The account calls <code>require_auth</code> on itself inside <code>add_signer</code>, so adding a signer needs the current signer's approval. It goes through the same pipeline as a transfer, with the account's own address as the contract called.</P>
       {!account ? <Callout>Deploy the account in step 4 first.</Callout> : (
