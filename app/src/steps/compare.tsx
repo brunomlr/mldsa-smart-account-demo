@@ -114,8 +114,8 @@ export function CompareRight() {
               <Row label="Ed25519 transfer"><Mono>{ed.hash.slice(0, 16)}…</Mono> <span className="text-muted-foreground">ledger {num(ed.ledger)}</span></Row>
             </DataList>
           </Panel>
-          <Panel title="Fee split" sub="Rent is drawn hollow. It depends on which ledger entries were extended. The signature scheme does not change it.">
-            {ml.fee && ed.fee && <FeeSplit rows={[{ label: 'ML-DSA-65, first transfer', fee: ml.fee }, { label: 'Ed25519, first transfer', fee: ed.fee }, ...(later?.fee ? [{ label: 'ML-DSA-65, later transfer', fee: later.fee }] : [])]} series={['s1', 's2', 's1']} />}
+          <Panel title="Fee split" sub="Stroops. Rent is striped. It depends on which ledger entries were extended. The signature scheme does not change it.">
+            {ml.fee && ed.fee && <FeeSplit rows={[{ label: 'ML-DSA-65, 1st', fee: ml.fee }, { label: 'Ed25519, 1st', fee: ed.fee }, ...(later?.fee ? [{ label: 'ML-DSA-65, later', fee: later.fee }] : [])]} series={['s1', 's2', 's1']} />}
             <RentList tx={ml} title="Rent by ledger entry: ML-DSA-65, first transfer" />
             <RentList tx={ed} title="Rent by ledger entry: Ed25519, first transfer" />
             {later ? <RentList tx={later} title="Rent by ledger entry: ML-DSA-65, later transfer" /> : <Note>Send another transfer in step 6 to see the rent of a later transfer next to these.</Note>}

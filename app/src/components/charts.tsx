@@ -1,5 +1,6 @@
 // Charts built on shadcn Chart (Recharts). Every horizontal axis has a fixed
 // domain, so bar lengths stay proportional to bytes, instructions or stroops.
+import { useId } from 'react';
 import { Bar, BarChart, Cell, LabelList, XAxis, YAxis } from 'recharts';
 import { ShieldAlertIcon, ShieldCheckIcon } from 'lucide-react';
 import { type ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
@@ -9,10 +10,10 @@ import type { FeeRecord } from '../state.ts';
 import { num } from '../lib/format.ts';
 import { Note } from './common.tsx';
 
-// One hue per scheme on every chart: ML-DSA is --chart-2, Ed25519 is --chart-1.
+// One hue per scheme on every chart and badge: ML-DSA is --pq, Ed25519 is --ed (theme tokens in index.css).
 // Lighter tints of a hue mark the second part (signature) of the same scheme.
-const PQ = 'var(--chart-2)';
-const ED = 'var(--chart-1)';
+const PQ = 'var(--pq)';
+const ED = 'var(--ed)';
 const tint = (c: string, pct: number) => `color-mix(in oklch, ${c} ${pct}%, var(--background))`;
 const SERIES = { s1: PQ, s2: ED } as const;
 
@@ -90,7 +91,7 @@ export function AnatomyBar({ anatomy, scaleMax, caption }: { anatomy: Anatomy; s
                   <Swatch color={SEG_COLOR[s.id]} />
                   {s.label}
                   {s.scheme === 'ml-dsa-65' && <span className="inline-flex items-center gap-1 text-xs font-normal text-muted-foreground"><ShieldCheckIcon className="size-3" />post-quantum</span>}
-                  {s.scheme === 'ed25519' && <span className="inline-flex items-center gap-1 text-xs font-normal text-destructive"><ShieldAlertIcon className="size-3" />Ed25519</span>}
+                  {s.scheme === 'ed25519' && <span className="inline-flex items-center gap-1 text-xs font-normal text-[color-mix(in_oklch,var(--ed)_70%,black)] dark:text-ed"><ShieldAlertIcon className="size-3" />Ed25519</span>}
                 </span>
                 <span className="mt-0.5 block text-xs text-muted-foreground">{s.detail}</span>
               </TableCell>
@@ -177,47 +178,99 @@ function feeParts(f: FeeRecord): Record<FeeKey, number> {
   };
 }
 
-/** Fee split of one or more transactions as stacked bars on a shared scale, rent drawn hollow. */
+/** Fee split of one or more transactions, styled like CompareBars: one stacked bar per transaction on a shared scale. Rent is striped. */
 export function FeeSplit({ rows, series }: { rows: { label: string; fee: FeeRecord }[]; series?: ('s1' | 's2')[] }) {
+  const patternId = `rent-${useId().replace(/:/g, '')}`;
   const max = Math.max(...rows.map((r) => Number(r.fee.total)), 1);
+  const RENT = 'var(--muted-foreground)';
+  const data = rows.map((r, i) => {
+    const base = SERIES[series?.[i] ?? 's1'];
+    return { name: r.label, total: Number(r.fee.total), base, ...feeParts(r.fee) };
+  });
+  const partColor = (key: FeeKey, base: string) => (key === 'rent' ? RENT : tint(base, FEE_PARTS.find((p) => p.key === key)!.pct));
+  const legendBase = SERIES[series?.[0] ?? 's1'];
+  const config = Object.fromEntries(FEE_PARTS.map((p) => [p.key, { label: p.label, color: partColor(p.key, legendBase) }])) satisfies ChartConfig;
   return (
-    <div className="flex flex-col gap-5">
-      {rows.map((r, i) => {
-        const base = SERIES[series?.[i] ?? 's1'];
-        const colors = Object.fromEntries(FEE_PARTS.map((p) => [p.key, p.key === 'rent' ? 'var(--muted-foreground)' : tint(base, p.pct)])) as Record<FeeKey, string>;
-        const config = Object.fromEntries(FEE_PARTS.map((p) => [p.key, { label: p.label, color: colors[p.key] }])) satisfies ChartConfig;
-        const parts = feeParts(r.fee);
-        const data = [{ name: r.label, ...parts }];
-        return (
-          <div key={r.label} className="flex flex-col gap-2">
-            <p className="flex justify-between gap-3 text-sm">
-              <span className="font-medium">{r.label}</span>
-              <span className="font-mono tabular-nums text-muted-foreground">{num(Number(r.fee.total))} stroops</span>
-            </p>
-            <ChartContainer config={config} className="aspect-auto h-4 w-full">
-              <BarChart accessibilityLayer={false} data={data} layout="vertical" margin={{ top: 0, right: 0, bottom: 0, left: 0 }} barCategoryGap={0}>
-                <XAxis type="number" hide domain={[0, max]} />
-                <YAxis type="category" dataKey="name" hide />
-                <ChartTooltip cursor={false} content={<ChartTooltipContent hideLabel />} />
-                {FEE_PARTS.map((p) =>
-                  p.key === 'rent'
-                    ? <Bar key={p.key} dataKey={p.key} stackId="fee" fill="transparent" stroke="var(--color-rent)" strokeWidth={1.5} {...NO_ANIMATION} />
-                    : <Bar key={p.key} dataKey={p.key} stackId="fee" fill={`var(--color-${p.key})`} {...NO_ANIMATION} />,
-                )}
-              </BarChart>
-            </ChartContainer>
-            <dl className="grid max-w-xl grid-cols-1 gap-x-6 gap-y-1 text-xs sm:grid-cols-2">
-              {FEE_PARTS.map((p) => (
-                <div key={p.key} className="flex items-baseline justify-between gap-2 border-b border-dotted pb-0.5">
-                  <dt className="inline-flex items-center gap-1.5 text-muted-foreground"><Swatch color={colors[p.key]} hollow={p.key === 'rent'} />{p.label}</dt>
-                  <dd className="font-mono tabular-nums">{num(parts[p.key])}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        );
-      })}
-      <Note className="text-xs">{FEE_PARTS.map((p) => `${p.label}: ${p.detail}`).join(' ')}</Note>
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        {FEE_PARTS.map((p) => (
+          <span key={p.key} className="inline-flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="inline-block size-2.5 shrink-0 rounded-[2px]"
+              style={p.key === 'rent'
+                ? { backgroundImage: `repeating-linear-gradient(135deg, ${RENT} 0 1.5px, transparent 1.5px 4px)`, boxShadow: `inset 0 0 0 1px ${RENT}` }
+                : { backgroundColor: partColor(p.key, legendBase) }}
+            />
+            {p.label}
+          </span>
+        ))}
+      </div>
+      <ChartContainer config={config} className="aspect-auto w-full" style={{ height: rows.length * 32 }}>
+        <BarChart accessibilityLayer data={data} layout="vertical" margin={{ top: 0, right: 96, bottom: 0, left: 0 }} barCategoryGap={6}>
+          <defs>
+            <pattern id={patternId} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect width="5" height="5" fill={RENT} fillOpacity={0.12} />
+              <rect width="1.5" height="5" fill={RENT} fillOpacity={0.6} />
+            </pattern>
+          </defs>
+          <XAxis type="number" hide domain={[0, max]} />
+          <YAxis type="category" dataKey="name" width={rows.length > 1 ? 120 : 84} tickLine={false} axisLine={false} />
+          <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
+          {FEE_PARTS.map((p, j) => (
+            <Bar
+              key={p.key}
+              dataKey={p.key}
+              stackId="fee"
+              fill={p.key === 'rent' ? `url(#${patternId})` : `var(--color-${p.key})`}
+              radius={j === 0 ? [4, 0, 0, 4] : j === FEE_PARTS.length - 1 ? [0, 4, 4, 0] : 0}
+              {...NO_ANIMATION}
+            >
+              {p.key !== 'rent' && data.map((d) => <Cell key={d.name} fill={partColor(p.key, d.base)} />)}
+              {j === FEE_PARTS.length - 1 && (
+                <LabelList
+                  dataKey="total"
+                  content={({ x, y, width, height, value }) => (
+                    <text x={Number(x) + Number(width) + 8} y={Number(y) + Number(height) / 2} dominantBaseline="central" className="fill-foreground font-mono" fontSize={12}>
+                      {num(Number(value))}
+                    </text>
+                  )}
+                />
+              )}
+            </Bar>
+          ))}
+        </BarChart>
+      </ChartContainer>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Part</TableHead>
+            {rows.map((r) => <TableHead key={r.label} className="text-right whitespace-normal">{rows.length > 1 ? r.label : 'Stroops'}</TableHead>)}
+            {rows.length === 1 && <TableHead className="text-right">Share</TableHead>}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {FEE_PARTS.map((p) => (
+            <TableRow key={p.key}>
+              <TableCell className="whitespace-normal">
+                <span className="font-medium">{p.label}</span>
+                <span className="mt-0.5 block text-xs text-muted-foreground">{p.detail}</span>
+              </TableCell>
+              {data.map((d) => <TableCell key={d.name} className="text-right align-top font-mono tabular-nums">{num(d[p.key])}</TableCell>)}
+              {rows.length === 1 && (
+                <TableCell className="text-right align-top font-mono tabular-nums text-muted-foreground">
+                  {data[0].total > 0 ? `${((data[0][p.key] / data[0].total) * 100).toFixed(1)}%` : ''}
+                </TableCell>
+              )}
+            </TableRow>
+          ))}
+          <TableRow className="font-medium">
+            <TableCell>Total charged</TableCell>
+            {data.map((d) => <TableCell key={d.name} className="text-right font-mono tabular-nums">{num(d.total)}</TableCell>)}
+            {rows.length === 1 && <TableCell />}
+          </TableRow>
+        </TableBody>
+      </Table>
     </div>
   );
 }

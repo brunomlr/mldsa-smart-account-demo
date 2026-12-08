@@ -20,7 +20,7 @@ export function Lede({ children }: { children: ReactNode }) {
 }
 
 export function P({ children, className }: { children: ReactNode; className?: string }) {
-  return <p className={cn('leading-7 text-muted-foreground', className)}>{children}</p>;
+  return <p className={cn('leading-7', className)}>{children}</p>;
 }
 
 export function H3({ children }: { children: ReactNode }) {
@@ -29,7 +29,7 @@ export function H3({ children }: { children: ReactNode }) {
 
 export function List({ children, ordered = false, className }: { children: ReactNode; ordered?: boolean; className?: string }) {
   const Tag = ordered ? 'ol' : 'ul';
-  return <Tag className={cn('ml-5 flex flex-col gap-2 leading-7 text-muted-foreground', ordered ? 'list-decimal' : 'list-disc', className)}>{children}</Tag>;
+  return <Tag className={cn('ml-5 flex flex-col gap-2 leading-7', ordered ? 'list-decimal' : 'list-disc', className)}>{children}</Tag>;
 }
 
 export function Note({ children, className }: { children: ReactNode; className?: string }) {
@@ -64,7 +64,7 @@ export function CodeBlock({ children, className }: { children: ReactNode; classN
 /** ML-DSA-65 (post-quantum) or Ed25519 (quantum-vulnerable), always with an icon and a label. */
 export function SchemeChip({ scheme, children }: { scheme: 'pq' | 'ed' | 'neutral'; children?: ReactNode }) {
   if (scheme === 'pq') return <Badge variant="secondary"><ShieldCheckIcon />{children ?? 'ML-DSA-65 · post-quantum'}</Badge>;
-  if (scheme === 'ed') return <Badge variant="destructive"><ShieldAlertIcon />{children ?? 'Ed25519 · quantum-vulnerable'}</Badge>;
+  if (scheme === 'ed') return <Badge variant="ed"><ShieldAlertIcon />{children ?? 'Ed25519 · quantum-vulnerable'}</Badge>;
   return <Badge variant="outline">{children}</Badge>;
 }
 

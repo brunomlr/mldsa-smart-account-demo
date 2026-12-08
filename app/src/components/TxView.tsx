@@ -50,7 +50,7 @@ export function TxView({ tx, title = 'Landed transaction', anatomyScale }: { tx:
       </Panel>
       {tx.fee && (
         <Panel title="Fee split" sub="From the transaction meta (SorobanTransactionMetaExtV1).">
-          <FeeSplit rows={[{ label: tx.hash.slice(0, 8) + '…', fee: tx.fee }]} />
+          <FeeSplit rows={[{ label: 'Charged', fee: tx.fee }]} />
           {tx.rent.length > 0 && <RentList tx={tx} />}
         </Panel>
       )}
