@@ -1,0 +1,34 @@
+{
+  "name": "mldsa-smart-account-demo",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "app"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build:contracts": "node scripts/build-contracts.ts",
+    "test:contracts": "cargo test --manifest-path contracts/mldsa-verifier/Cargo.toml",
+    "test:core": "node --test packages/core/test/*.test.ts",
+    "typecheck": "tsc -p tsconfig.json && tsc -p app/tsconfig.json",
+    "deploy": "node scripts/deploy.ts",
+    "spike": "node scripts/spike.ts",
+    "vectors": "node scripts/gen-test-vectors.ts",
+    "hybrid": "node scripts/hybrid.ts",
+    "simple-account": "node scripts/simple-account.ts",
+    "test:simple-account": "cargo test --manifest-path contracts/mldsa-simple-account/Cargo.toml",
+    "test:app": "npm test -w app",
+    "dev:app": "npm run dev -w app",
+    "build:app": "npm run build -w app",
+    "preview:app": "npm run preview -w app",
+    "deploy:app": "npm run build:app && wrangler deploy"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "typescript": "5.9.3",
+    "wrangler": "4.171.1"
+  }
+}

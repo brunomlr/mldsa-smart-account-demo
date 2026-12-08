@@ -1,0 +1,16 @@
+{
+  "network": "testnet",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "rpcUrl": "https://soroban-testnet.stellar.org",
+  "openzeppelin": "stellar-contracts v0.9.0-rc.1, examples/multisig-smart-account (unmodified)",
+  "wasmHashes": {
+    "account": "f9681a9a6fda39abdc97525dc447d12310faf855a7b4b3ab4682ae60442ad210",
+    "ed25519Verifier": "e52f9ec4ab5ba4960a6a22f9e3506e1f0e08dc8e289fba54ce43c5812e1b5d29",
+    "mldsaVerifier": "5c465c219edc6f4820b912dc4e2626ae6c0f55aa937f940d413189463877c3d6"
+  },
+  "contracts": {
+    "mldsaVerifier": "CDV5DSETQOPMFHGFE2J4CAY3ZCGLJEB2LX33NPJMA3GG3YAW6VWTZQ7G",
+    "ed25519Verifier": "CANEQUGBFFSGB7CC5OBJ5SFWTNDN2S6LDSP3YH6DY4Z55STBDUMMJ4RZ"
+  },
+  "updatedAt": "2026-12-07T03:17:20.116Z"
+}

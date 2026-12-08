@@ -1,0 +1,18 @@
+{
+  "network": "testnet",
+  "wasmHash": "e95251f77fc226daa641a3fad0b258093290366dd629e6aef5d8aab3be8bec35",
+  "account": "CB3JJPVSTGTQN3TAZTKXZBWBQ6JWHD42D4KZAB2MDT6G4ZXWKT3PZ3MV",
+  "feePayer": "GAIWUI47KNAATPRIW4EA4W275J5NWMGJG27UEALUOBS3FPOMYBR7OU3W",
+  "transactions": {
+    "upload": "5b6b6895d31eac47443f4e1b206ede8e4a78c9afb50192ee2662775419ac3642",
+    "deploy": "2050a2a1a6882f183343f7ce779496adabd7ae98cf3b4cd347e62879487019ca",
+    "fund": "3f5ea1081d90f70f748cc56cefc508e8b99d84884854443b59f93ef4e1c806f3",
+    "transfer": "0fdc5156b7f9ff32cd8a82427df2ed957f081561ea370d471128832370b95ecf"
+  },
+  "transfer": {
+    "envelopeBytes": 4240,
+    "feeCharged": "17509"
+  },
+  "forgeError": "HostError: Error(Auth, InvalidAction)",
+  "updatedAt": "2026-12-08T19:06:11.456Z"
+}

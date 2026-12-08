@@ -1,0 +1,11 @@
+{
+  // Static hosting for the web demo (plan D6). Assets only, no Worker script.
+  // Build first: `npm run build:app` writes app/dist.
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "mldsa-smart-account-demo",
+  "account_id": "c8232e6ef22787dfe480b23537ee8745",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./app/dist"
+  }
+}
